@@ -237,7 +237,48 @@
   .chart-month{font-size:9px;color:var(--muted);margin-top:6px;font-weight:600;text-align:center;
     white-space:nowrap;overflow:hidden;}
   .chart-month.current{color:#6b4d9e;font-weight:800;}
-  
+  /* === Цифры под месяцами в детализации категории === */
+.chart-nums{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:1px;
+  margin-top:3px;
+  line-height:1.1;
+}
+.chart-num-plan{
+  font-size:10px;
+  font-weight:800;
+  color:var(--green);
+  font-variant-numeric:tabular-nums;
+}
+.chart-num-fact{
+  font-size:10px;
+  font-weight:800;
+  color:var(--danger);
+  font-variant-numeric:tabular-nums;
+}
+
+/* Только для графика в шторке детализации:
+   убираем фикс. высоту, чтобы цифры не вылезали */
+#catChart.chart-wrap{
+  height:auto;
+  min-height:160px;
+  padding-bottom:4px;
+}
+#catChart .chart-col{
+  height:auto;
+  min-width:0;
+}
+#catChart .chart-bar-bg{
+  height:120px;
+  width:100%;
+  flex-shrink:0;
+}
+#catChart .chart-month{
+  font-size:9px;
+  margin-top:4px;
+}
   .compare-text{font-size:13px;font-weight:700;padding:10px 14px;border-radius:12px;margin-bottom:16px;text-align:center;}
   .compare-text.up{background:rgba(47,160,122,0.12);color:var(--green);}
   .compare-text.down{background:rgba(217,107,107,0.12);color:var(--danger);}
@@ -342,10 +383,10 @@
     </button>
   </div>
 
-  <div class="section-title">
-    <span>Плановые платежи</span>
-    <span id="todayPlannedSum" style="color:var(--blue-deep); font-weight:800; font-size:12px; letter-spacing:0; text-transform:none;"></span>
-  </div>
+<div class="section-title">
+  <span>Плановые платежи</span>
+  <span id="todayPlannedSum" style="color:var(--gold-deep); font-weight:900; font-size:15px; letter-spacing:0; text-transform:none; background:rgba(217,181,107,0.15); padding:2px 8px; border-radius:8px;"></span>
+</div>
   <div class="list" id="todayList" style="gap:0;"></div>
   
   <div class="section-title">
@@ -557,6 +598,9 @@
   <div style="text-align:center;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:12px;" id="catDetailMonth"></div>
   <div class="chart-wrap" id="catChart"></div>
   <div id="catCompare" class="compare-text same"></div>
+    <!-- График по неделям -->
+  <div class="section-title" style="padding:12px 0 6px; font-size:11px;">Траты по неделям</div>
+  <div id="catDayChart" style="display:flex; flex-direction:column; gap:6px; margin-bottom:16px;"></div>
   <div class="cat-detail-row"><span class="cat-detail-label">Лимит (план)</span><span class="cat-detail-val" id="catDetailPlan">0 ₽</span></div>
   <div class="cat-detail-row"><span class="cat-detail-label">Потрачено (факт)</span><span class="cat-detail-val" id="catDetailFact" style="color:var(--gold-deep)">0 ₽</span></div>
   <div class="cat-detail-row"><span class="cat-detail-label">Статус</span><span class="cat-detail-val" id="catDetailStatus">—</span></div>
@@ -615,10 +659,25 @@
   <h3>История операций</h3>
   
   <!-- Фильтры -->
+  <div class="row2" style="margin-bottom:10px;">
+    <div class="field" style="margin-bottom:0;">
+      <label>Период</label>
+      <select id="historyFilterPeriod" onchange="renderHistory()">
+        <option value="all">За всё время</option>
+      </select>
+    </div>
+    <div class="field" style="margin-bottom:0;">
+      <label>Счёт</label>
+      <select id="historyFilterAccount" onchange="renderHistory()">
+        <option value="all">Все</option>
+      </select>
+    </div>
+  </div>
+
   <div class="row2" style="margin-bottom:12px;">
     <div class="field" style="margin-bottom:0;">
       <label>Тип</label>
-      <select id="historyFilterType" onchange="renderHistory()">
+      <select id="historyFilterType">
         <option value="all">Все</option>
         <option value="expense">Расходы</option>
         <option value="income">Доходы</option>
@@ -627,14 +686,21 @@
       </select>
     </div>
     <div class="field" style="margin-bottom:0;">
-      <label>Счёт</label>
-      <select id="historyFilterAccount" onchange="renderHistory()">
+      <label>Категория</label>
+      <select id="historyFilterCategory">
         <option value="all">Все</option>
-        <!-- Заполняется динамически -->
       </select>
     </div>
   </div>
-  
+   <!-- Поиск по тегам и сброс -->
+  <div style="display:flex; gap:8px; margin-bottom:12px;">
+    <div class="field" style="margin-bottom:0; flex:1;">
+      <input type="text" id="historyFilterTags" placeholder="Поиск по тегам..." autocomplete="off" oninput="renderHistory()">
+    </div>
+    <button class="btn" id="historyResetBtn" style="flex:0 0 auto; padding:0 14px; background:rgba(255,255,255,0.7); border:1px solid rgba(255,255,255,0.9); color:var(--blue-deep); font-weight:800; border-radius:14px; font-size:13px; height:48px; display:flex; align-items:center; justify-content:center;">
+      Сброс
+    </button>
+  </div> 
   <div class="list" id="historyListContainer" style="max-height:55vh; overflow-y:auto;"></div>
 </div>
 
@@ -1000,15 +1066,33 @@ function renderToday() {
   if (opsSumEl) {
     if (dayOps.length === 0) {
       opsSumEl.textContent = '';
+      opsSumEl.style.background = 'none';
+      opsSumEl.style.padding = '0';
     } else {
       const parts = [];
       if (dayExpense > 0) parts.push(`−${fmtNum(dayExpense)} ₽`);
       if (dayIncome > 0)  parts.push(`+${fmtNum(dayIncome)} ₽`);
       opsSumEl.textContent = parts.length > 0 ? parts.join(' · ') : '';
-      // Цвет: красный если только расходы, зелёный если только доходы
-      if (dayExpense > 0 && dayIncome === 0) opsSumEl.style.color = 'var(--danger)';
-      else if (dayIncome > 0 && dayExpense === 0) opsSumEl.style.color = 'var(--green)';
-      else opsSumEl.style.color = 'var(--blue-deep)';
+      
+      // Выделяем фон и делаем шрифт крупнее
+      opsSumEl.style.fontSize = '15px';
+      opsSumEl.style.fontWeight = '900';
+      opsSumEl.style.padding = '2px 8px';
+      opsSumEl.style.borderRadius = '8px';
+
+      // Цвет: красный если только расходы, зелёный если только доходы, 
+      // а если и то и другое — фиолетовый (акцентный), чтобы не сливалось с синим
+      if (dayExpense > 0 && dayIncome === 0) {
+        opsSumEl.style.color = 'var(--danger)';
+        opsSumEl.style.background = 'rgba(217,107,107,0.12)';
+      } else if (dayIncome > 0 && dayExpense === 0) {
+        opsSumEl.style.color = 'var(--green)';
+        opsSumEl.style.background = 'rgba(47,160,122,0.12)';
+      } else {
+        // Смешанный итог (расход + доход)
+        opsSumEl.style.color = '#6b4d9e'; // фиолетовый (акцент)
+        opsSumEl.style.background = 'rgba(107,77,158,0.1)';
+      }
     }
   }
   if (dayOps.length === 0) {
@@ -1053,11 +1137,80 @@ function renderBudget() {
     if (o.type === 'income') incFact += o.amount;
   });
 
+  // --- РАСХОДЫ ---
+  const expDiff = expPlan - expFact; 
+const expDevPct = expPlan > 0 ? Math.round((expFact / expPlan) * 100) : (expFact > 0 ? 100 : 0);
+  
+  let expStatusHtml = '';
+  if (expFact > 0 || expPlan > 0) {
+    let sign = '';
+    let color = 'var(--green)';
+    
+    if (expDiff < 0) {
+      // Потратили больше плана (перерасход)
+      sign = '-';
+      color = 'var(--danger)';
+    }
+    // Если expDiff > 0 (сэкономили) или = 0 — знак не ставим, цвет зеленый (или можно сделать серым для 0)
+    
+    expStatusHtml = `<span style="color:${color};">${sign}${fmtNum(Math.abs(expDiff))} ₽ (${expDevPct}%)</span>`;
+  }
+
+  // --- ДОХОДЫ ---
+  const incDiff = incPlan - incFact;
+  const incDevPct = incPlan > 0 ? Math.round((incFact / incPlan) * 100) : (incFact > 0 ? 100 : 0);
+  
+  let incStatusHtml = '';
+  if (incFact > 0 || incPlan > 0) {
+    let sign = '';
+    let color = 'var(--muted)';
+    
+    if (incDiff > 0) {
+      // Не добрали до плана (недобор)
+      sign = '-';
+      color = 'var(--danger)';
+    } else if (incDiff < 0) {
+      // Заработали больше плана (сверх плана)
+      sign = '+';
+      color = 'var(--green)';
+    }
+    
+    incStatusHtml = `<span style="color:${color};">${sign}${fmtNum(Math.abs(incDiff))} ₽ (${incDevPct}%)</span>`;
+  }
+
+  // --- КОМПАКТНАЯ ШАПКА ---
   document.getElementById('budgetTextSummary').innerHTML = `
-    <div class="b-text-row"><span>Расходы:</span><b>${fmtNum(expFact)} / ${fmtNum(expPlan)} ₽</b></div>
-    <div class="b-text-row"><span>Доходы:</span><b>${fmtNum(incFact)} / ${fmtNum(incPlan)} ₽</b></div>
+    <div style="display:flex; flex-direction:column; gap:6px; margin-top:4px;">
+      
+      <!-- Строка расходов -->
+      <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.5); border-radius:10px; padding:6px 10px; border:1px solid rgba(255,255,255,0.8);">
+        <div style="font-size:12px; font-weight:800; color:var(--muted); min-width:70px;">РАСХОДЫ</div>
+        <div style="display:flex; align-items:baseline; gap:6px; flex:1; justify-content:center;">
+          <span style="font-size:15px; font-weight:900; color:var(--text);">${fmtNum(expFact)} ₽</span>
+          <span style="font-size:10px; color:var(--muted); font-weight:600;">из ${fmtNum(expPlan)}</span>
+        </div>
+        <div style="font-size:12px; font-weight:700; text-align:right; min-width:90px;">
+          ${expStatusHtml}
+        </div>
+      </div>
+
+      <!-- Строка доходов -->
+      <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.5); border-radius:10px; padding:6px 10px; border:1px solid rgba(255,255,255,0.8);">
+        <div style="font-size:12px; font-weight:800; color:var(--muted); min-width:70px;">ДОХОДЫ</div>
+        <div style="display:flex; align-items:baseline; gap:6px; flex:1; justify-content:center;">
+          <span style="font-size:15px; font-weight:900; color:var(--text);">${fmtNum(incFact)} ₽</span>
+          <span style="font-size:10px; color:var(--muted); font-weight:600;">из ${fmtNum(incPlan)}</span>
+        </div>
+        <div style="font-size:12px; font-weight:700; text-align:right; min-width:90px;">
+          ${incStatusHtml}
+        </div>
+      </div>
+
+    </div>
   `;
 
+  renderGrid('expense', 'expenseGrid');
+  renderGrid('income', 'incomeGrid');
   renderGrid('expense', 'expenseGrid');
   renderGrid('income', 'incomeGrid');
 }
@@ -1183,113 +1336,134 @@ function renderReports() {
   chartEl.innerHTML = chartHtml;
   tableEl.innerHTML = tableHtml;
 
- // 3. Аномалии (за выбранный месяц или год)
-const anEl = document.getElementById('repAnomalies');
-if (anEl) {
-  const anomalies = [];
+   // 3. Аномалии и Утечки (за выбранный месяц или год)
+  const anEl = document.getElementById('repAnomalies');
+  if (anEl) {
+    let anomaliesHtml = '';
+    let leaksHtml = '';
 
-  if (reportPeriod === 'month') {
-    // === МЕСЯЧНЫЙ РЕЖИМ: текущий месяц vs среднее за 3 предыдущих ===
-    const monthsToCheck = [];
-    for (let i = 1; i <= 3; i++) monthsToCheck.push(shiftMonth(currentMonth, -i));
+    // --- 1. РАСЧЕТ АНОМАЛИЙ (Рост трат) ---
+    const anomalies = [];
+    
+    if (reportPeriod === 'month') {
+      const monthsToCheck = [];
+      for (let i = 1; i <= 3; i++) monthsToCheck.push(shiftMonth(currentMonth, -i));
 
-    const avgByCat = {};
-    let validMonthsCount = 0;
-    for (const m of monthsToCheck) {
-      let hasExpense = false;
-      operations.filter(o => o.month === m && o.type === 'expense').forEach(o => {
-        avgByCat[o.categoryId] = (avgByCat[o.categoryId] || 0) + o.amount;
-        hasExpense = true;
+      const catSumsByMonth = {}; 
+      
+      for (const m of monthsToCheck) {
+        operations.filter(o => o.month === m && o.type === 'expense').forEach(o => {
+          if (!catSumsByMonth[o.categoryId]) catSumsByMonth[o.categoryId] = {};
+          catSumsByMonth[o.categoryId][m] = (catSumsByMonth[o.categoryId][m] || 0) + o.amount;
+        });
+      }
+
+      const curByCat = {};
+      ops.filter(o => o.type === 'expense').forEach(o => {
+        curByCat[o.categoryId] = (curByCat[o.categoryId] || 0) + o.amount;
       });
-      if (hasExpense) validMonthsCount++;
-    }
 
-    // делим на количество месяцев, где реально были расходы
-    if (validMonthsCount > 0) {
-      for (const k of Object.keys(avgByCat)) {
-        avgByCat[k] = avgByCat[k] / validMonthsCount;
+      for (const [catId, monthlySums] of Object.entries(catSumsByMonth)) {
+        const monthsWithData = Object.keys(monthlySums).length;
+        if (monthsWithData < 2) continue; // Если 1 месяц — пропускаем
+
+        const sumAll = Object.values(monthlySums).reduce((s, v) => s + v, 0);
+        const avg = sumAll / monthsWithData;
+        const cur = curByCat[catId] || 0;
+
+        if (avg > 0 && cur > avg * 1.2) {
+          const cat = categories.find(c => c.id === catId);
+          const name = cat ? cat.name : '—';
+          const percent = ((cur / avg - 1) * 100).toFixed(2);
+          anomalies.push(`⚠ «${name}» выросла на ${percent}% (сейчас ${fmtNum(cur)} ₽, обычно за ${monthsWithData} мес. по ${fmtNum(avg)} ₽)`);
+        }
       }
-    }
-
-    const curByCat = {};
-    ops.filter(o => o.type === 'expense').forEach(o => {
-      curByCat[o.categoryId] = (curByCat[o.categoryId] || 0) + o.amount;
-    });
-
-    for (const [catId, cur] of Object.entries(curByCat)) {
-      const avg = avgByCat[catId] || 0;
-      if (avg > 0 && cur > avg * 1.2) {
-        const cat = categories.find(c => c.id === catId);
-        const name = cat ? cat.name : '—';
-        const percent = Math.round((cur / avg - 1) * 100);
-        anomalies.push(`⚠ «${name}» выросла на ${percent}% (сейчас ${fmtNum(cur)} ₽, обычно ${fmtNum(avg)} ₽)`);
-      }
-    }
-
-    if (anomalies.length === 0) {
-      anEl.innerHTML = '<div class="empty" style="padding:10px;font-size:12px;color:var(--green);">Аномалий не обнаружено 👍</div>';
     } else {
-      anEl.innerHTML = anomalies.map(text =>
+      // === РЕЖИМ "ГОД" ===
+      const currentYear = parseInt(currentMonth.slice(0, 4));
+      const prevYears = [String(currentYear - 1), String(currentYear - 2)];
+      
+      const catSumsByYear = {};
+      
+      for (const y of prevYears) {
+        operations.filter(o => o.date.startsWith(y) && o.type === 'expense').forEach(o => {
+          if (!catSumsByYear[o.categoryId]) catSumsByYear[o.categoryId] = {};
+          catSumsByYear[o.categoryId][y] = (catSumsByYear[o.categoryId][y] || 0) + o.amount;
+        });
+      }
+
+      const curByCat = {};
+      operations.filter(o => o.date.startsWith(String(currentYear)) && o.type === 'expense').forEach(o => {
+        curByCat[o.categoryId] = (curByCat[o.categoryId] || 0) + o.amount;
+      });
+
+      for (const [catId, yearlySums] of Object.entries(catSumsByYear)) {
+        const yearsWithData = Object.keys(yearlySums).length;
+        if (yearsWithData < 2) continue; // Нужно хотя бы 2 года
+
+        const sumAll = Object.values(yearlySums).reduce((s, v) => s + v, 0);
+        const avg = sumAll / yearsWithData;
+        const cur = curByCat[catId] || 0;
+
+        if (avg > 0 && cur > avg * 1.2) {
+          const cat = categories.find(c => c.id === catId);
+          const name = cat ? cat.name : '—';
+          const percent = ((cur / avg - 1) * 100).toFixed(2);
+          
+          const yearWord = yearsWithData === 2 ? 'года' : 'лет';
+          anomalies.push(`⚠ «${name}» выросла на ${percent}% (${currentYear}: ${fmtNum(cur)} ₽, обычно за ${yearsWithData} ${yearWord} по ${fmtNum(avg)} ₽/год)`);
+        }
+      }
+    }
+
+    if (anomalies.length > 0) {
+      anomaliesHtml = anomalies.map(text =>
         `<div class="report-card" style="background:rgba(217,107,107,0.1);border-color:rgba(217,107,107,0.3);color:var(--danger);font-size:13px;">${text}</div>`
       ).join('');
     }
 
-  } else {
-    // === ГОДОВОЙ РЕЖИМ: текущий год vs среднее за 2 предыдущих ===
-    const currentYear = parseInt(currentMonth.slice(0, 4));
-    const prevYear1 = String(currentYear - 1);
-    const prevYear2 = String(currentYear - 2);
-
-    // Собираем средние по категориям за 2 предыдущих года
-    const avgByCat = {};
-    const yearsWithData = new Set();
-    for (const y of [prevYear1, prevYear2]) {
-      let hasExpense = false;
-      operations.filter(o => o.date.startsWith(y) && o.type === 'expense').forEach(o => {
-        avgByCat[o.categoryId] = (avgByCat[o.categoryId] || 0) + o.amount;
-        hasExpense = true;
+    // --- 2. РАСЧЕТ УТЕЧЕК (Мелкие частые траты) ---
+    const leaks = [];
+    const totalExpFact = ops.filter(o => o.type === 'expense').reduce((s, o) => s + o.amount, 0);
+    
+    if (totalExpFact > 0) {
+      const catStats = {};
+      ops.filter(o => o.type === 'expense').forEach(o => {
+        if (!catStats[o.categoryId]) catStats[o.categoryId] = { count: 0, sum: 0 };
+        catStats[o.categoryId].count++;
+        catStats[o.categoryId].sum += o.amount;
       });
-      if (hasExpense) yearsWithData.add(y);
-    }
 
-    // Делим на количество лет, где реально были расходы (1 или 2)
-    const divisor = yearsWithData.size;
-    if (divisor > 0) {
-      for (const k of Object.keys(avgByCat)) {
-        avgByCat[k] = avgByCat[k] / divisor;
-      }
-    }
+      const minCount = reportPeriod === 'month' ? 10 : 50;
+      const maxAvgCheck = 1500;
+      const minShare = 0.05; // 5%
 
-    // Факт за текущий год
-    const curByCat = {};
-    operations.filter(o => o.date.startsWith(String(currentYear)) && o.type === 'expense').forEach(o => {
-      curByCat[o.categoryId] = (curByCat[o.categoryId] || 0) + o.amount;
-    });
+      for (const [catId, stats] of Object.entries(catStats)) {
+        const avgCheck = stats.sum / stats.count;
+        const share = stats.sum / totalExpFact;
 
-    // Если нет данных за прошлые годы — показать заглушку
-    if (divisor === 0) {
-      anEl.innerHTML = '<div class="empty" style="padding:10px;font-size:12px;color:var(--muted);">Недостаточно данных за прошлые годы для сравнения</div>';
-    } else {
-      for (const [catId, cur] of Object.entries(curByCat)) {
-        const avg = avgByCat[catId] || 0;
-        if (avg > 0 && cur > avg * 1.2) {
+        if (stats.count >= minCount && avgCheck <= maxAvgCheck && share >= minShare) {
           const cat = categories.find(c => c.id === catId);
           const name = cat ? cat.name : '—';
-          const percent = Math.round((cur / avg - 1) * 100);
-          anomalies.push(`⚠ «${name}» выросла на ${percent}% (${currentYear}: ${fmtNum(cur)} ₽, обычно ${fmtNum(avg)} ₽/год)`);
+          const percentShare = (share * 100).toFixed(1);
+          leaks.push(`🕳 <b>«${name}»</b>: ${stats.count} операций на ${fmtNum(stats.sum)} ₽. В среднем по ${fmtNum(avgCheck)} ₽. Это ${percentShare}% от всех расходов.`);
         }
       }
+    }
 
-      if (anomalies.length === 0) {
-        anEl.innerHTML = '<div class="empty" style="padding:10px;font-size:12px;color:var(--green);">Аномалий не обнаружено 👍</div>';
-      } else {
-        anEl.innerHTML = anomalies.map(text =>
-          `<div class="report-card" style="background:rgba(217,107,107,0.1);border-color:rgba(217,107,107,0.3);color:var(--danger);font-size:13px;">${text}</div>`
-        ).join('');
-      }
+    if (leaks.length > 0) {
+      leaksHtml = leaks.map(text =>
+        `<div class="report-card" style="background:rgba(217,181,107,0.15);border-color:rgba(217,181,107,0.4);color:#7a5c1e;font-size:13px;margin-top:6px;">${text}</div>`
+      ).join('');
+    }
+
+    // --- ВЫВОД ---
+    if (anomalies.length === 0 && leaks.length === 0) {
+      anEl.innerHTML = '<div class="empty" style="padding:10px;font-size:12px;color:var(--green);">Аномалий и утечек не обнаружено 👍</div>';
+    } else {
+      anEl.innerHTML = anomaliesHtml + leaksHtml;
     }
   }
-}
 
   // 4. Облако тегов (за выбранный месяц или год)
   const tagEl = document.getElementById('repTags');
@@ -1490,15 +1664,56 @@ function openCategoriesList() {
   openSheet('sheetCategoriesList');
 }
 document.getElementById('btnManageCategories').addEventListener('click', openCategoriesList);
+// Связка фильтров истории: тип → категория
+document.getElementById('historyFilterType').addEventListener('change', () => {
+  updateHistoryCategoryFilter();
+  renderHistory();
+});
+document.getElementById('historyFilterCategory').addEventListener('change', renderHistory);
+
 // === КНОПКА «ИСТОРИЯ» ===
 document.getElementById('btnHistory').addEventListener('click', () => {
+  // 1. Счета
   const accSel = document.getElementById('historyFilterAccount');
   if (accSel) {
     accSel.innerHTML = '<option value="all">Все</option>' +
       accounts.map(a => `<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('');
   }
+
+  // 2. Категории — заполняются по текущему типу
+  updateHistoryCategoryFilter();
+
+  // 3. Периоды — только те месяцы, где реально есть операции, свежие сверху
+  const periodSel = document.getElementById('historyFilterPeriod');
+  if (periodSel) {
+    const monthsSet = new Set(operations.map(o => o.month).filter(Boolean));
+    const monthsSorted = [...monthsSet].sort().reverse();
+    periodSel.innerHTML = '<option value="all">За всё время</option>' +
+      monthsSorted.map(m => {
+        const [y, mm] = m.split('-');
+        const label = `${MONTHS_RU[parseInt(mm, 10) - 1]} ${y}`;
+        return `<option value="${m}">${label}</option>`;
+      }).join('');
+  }
+
   renderHistory();
   openSheet('sheetHistory');
+});
+document.getElementById('historyResetBtn')?.addEventListener('click', () => {
+  // Сбрасываем все селекты
+  document.getElementById('historyFilterType').value = 'all';
+  document.getElementById('historyFilterAccount').value = 'all';
+  document.getElementById('historyFilterCategory').value = 'all';
+  document.getElementById('historyFilterPeriod').value = 'all';
+  document.getElementById('historyFilterTags').value = '';
+  
+  // Обновляем категории (чтобы вернулись все, а не только расходные)
+  if (typeof updateHistoryCategoryFilter === 'function') {
+    updateHistoryCategoryFilter();
+  }
+  
+  // Перерисовываем список
+  renderHistory();
 });
 function renderCategoriesList() {
   const container = document.getElementById('categoriesListContainer');
@@ -1839,22 +2054,78 @@ updateEffectiveRate();
   document.getElementById('btnDeleteOperation').classList.toggle('hidden', !op);
   openSheet('sheetOperation');
 }
+function updateHistoryCategoryFilter() {
+  const catSel = document.getElementById('historyFilterCategory');
+  if (!catSel) return;
 
+  const type = document.getElementById('historyFilterType')?.value || 'all';
+
+  // Для переводов и валюты категории нет
+  if (type === 'transfer' || type === 'currency') {
+    catSel.innerHTML = '<option value="all">—</option>';
+    catSel.value = 'all';
+    catSel.disabled = true;
+    catSel.style.opacity = '0.5';
+    return;
+  }
+
+  catSel.disabled = false;
+  catSel.style.opacity = '1';
+
+  // Фильтруем категории по типу операции
+  let list = categories.filter(c => !c.isArchived || true); // показываем все, даже архивные (для истории)
+  if (type === 'expense' || type === 'income') {
+    list = list.filter(c => c.type === type);
+  }
+  // type === 'all' → оставляем все
+
+  list.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+
+  const currentVal = catSel.value; // сохранить выбор, если возможно
+  catSel.innerHTML = '<option value="all">Все</option>' +
+    list.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+
+  // Если выбранная ранее категория исчезла — сброс на «Все»
+  if (![...catSel.options].some(opt => opt.value === currentVal)) {
+    catSel.value = 'all';
+  }
+}
 function renderHistory() {
   // Фильтры
-  const filterType = document.getElementById('historyFilterType')?.value || 'all';
-  const filterAcc = document.getElementById('historyFilterAccount')?.value || 'all';
-  
+  const filterType   = document.getElementById('historyFilterType')?.value   || 'all';
+  const filterAcc    = document.getElementById('historyFilterAccount')?.value || 'all';
+  const filterCat    = document.getElementById('historyFilterCategory')?.value || 'all';
+  const filterPeriod = document.getElementById('historyFilterPeriod')?.value  || 'all';
+  const filterTags = document.getElementById('historyFilterTags')?.value.trim().toLowerCase() || '';
   let filtered = [...operations];
-  
+
+  // 1. Тип
   if (filterType !== 'all') {
     filtered = filtered.filter(o => o.type === filterType);
   }
-  
+
+  // 2. Счёт (источник ИЛИ получатель)
   if (filterAcc !== 'all') {
     filtered = filtered.filter(o => o.accountId === filterAcc || o.toAccountId === filterAcc);
   }
-  
+
+  // 3. Категория
+  if (filterCat !== 'all') {
+    filtered = filtered.filter(o => o.categoryId === filterCat);
+  }
+
+  // 4. Период (месяц 'YYYY-MM')
+  if (filterPeriod !== 'all') {
+    filtered = filtered.filter(o => o.month === filterPeriod);
+  }
+  // 5. Поиск по тегам
+  if (filterTags) {
+    filtered = filtered.filter(o => {
+      if (!o.tags || !Array.isArray(o.tags)) return false;
+      // Ищем совпадение хотя бы в одном теге (частичное совпадение)
+      return o.tags.some(tag => String(tag).toLowerCase().includes(filterTags));
+    });
+  }
   const sorted = filtered.sort((a, b) => b.date.localeCompare(a.date));
   const container = document.getElementById('historyListContainer');
   if (!container) return;
@@ -2091,12 +2362,16 @@ function openCategoryDetails(type, id) {
     const isCurrent = d.m === parseInt(currentMonth.slice(5, 7));
     
     col.innerHTML = `
-      <div class="chart-bar-bg">
-        ${d.plan > 0 ? `<div class="chart-limit-line" style="bottom:${planPct}%"></div>` : ''}
-        ${d.fact > 0 ? `<div class="chart-bar-fill" style="height:${factPct}%"></div>` : ''}
-      </div>
-      <div class="chart-month ${isCurrent ? 'current' : ''}">${MONTHS_RU_SHORT[d.m-1]}</div>
-    `;
+  <div class="chart-bar-bg">
+    ${d.plan > 0 ? `<div class="chart-limit-line" style="bottom:${planPct}%"></div>` : ''}
+    ${d.fact > 0 ? `<div class="chart-bar-fill" style="height:${factPct}%"></div>` : ''}
+  </div>
+  <div class="chart-month ${isCurrent ? 'current' : ''}">${MONTHS_RU_SHORT[d.m-1]}</div>
+  <div class="chart-nums">
+    <div class="chart-num-plan">${d.plan > 0 ? fmtNum(d.plan, 0) : '0'}</div>
+    <div class="chart-num-fact">${d.fact > 0 ? fmtNum(d.fact, 0) : '0'}</div>
+  </div>
+`;
     chartEl.appendChild(col);
   });
 
@@ -2131,7 +2406,111 @@ function openCategoryDetails(type, id) {
     compareEl.className = 'compare-text ' + (type === 'income' ? 'down' : 'up');
     compareEl.textContent = `Прошлый месяц: ${fmtNum(prevFact)} ₽. Этот месяц: ${fmtNum(fact)} ₽. ↓ На ${fmtNum(Math.abs(diff))} ₽ меньше`;
   }
+  // === ГРАФИК ПО НЕДЕЛЯМ (Пн-Вс) ===
+  const dayChartEl = document.getElementById('catDayChart');
+  if (dayChartEl) {
+    const [yearNum, monthNum] = currentMonth.split('-').map(Number);
+    const firstDay = new Date(yearNum, monthNum - 1, 1);
+    const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
 
+    // Находим, с какого дня недели начинается месяц (0 = Вс, 1 = Пн, ...)
+    let startDayOfWeek = firstDay.getDay();
+    if (startDayOfWeek === 0) startDayOfWeek = 7; // Делаем Вс = 7, Пн = 1
+
+    // Собираем траты по дням
+    const dailySums = {};
+    operations.filter(o => o.month === currentMonth && o.categoryId === cat.id).forEach(o => {
+      const day = parseInt(o.date.slice(8, 10), 10);
+      dailySums[day] = (dailySums[day] || 0) + o.amount;
+    });
+
+    // Находим максимальную трату за день для масштаба цвета
+    let maxDaily = 1;
+    Object.values(dailySums).forEach(sum => { if (sum > maxDaily) maxDaily = sum; });
+
+    // Разбиваем на недели (массив массивов дней)
+    const weeks = [];
+    let currentWeek = new Array(7).fill(null); // 7 дней (Пн-Вс)
+    
+    // Заполняем пустоты в первой неделе
+    for (let i = 1; i < startDayOfWeek; i++) {
+      currentWeek[i - 1] = 0; // 0 означает "день из прошлого месяца"
+    }
+
+    let currentDay = 1;
+    let dayOfWeekIdx = startDayOfWeek - 1; // индекс в массиве (0 = Пн)
+
+    while (currentDay <= daysInMonth) {
+      currentWeek[dayOfWeekIdx] = currentDay;
+      currentDay++;
+      dayOfWeekIdx++;
+
+      if (dayOfWeekIdx === 7 || currentDay > daysInMonth) {
+        // Неделя закончилась, добавляем в массив
+        weeks.push([...currentWeek]);
+        // Сбрасываем на новую неделю
+        currentWeek = new Array(7).fill(null);
+        dayOfWeekIdx = 0;
+      }
+    }
+
+    // Рисуем недели
+    let weekHtml = '';
+    weeks.forEach((week, weekIdx) => {
+      let daysHtml = '';
+      
+      week.forEach((dayNum, dayIdx) => {
+        if (dayNum === null || dayNum === 0) {
+          // Пустая клетка (нет такого дня в этом месяце)
+          daysHtml += `<div style="flex:1; height:36px;"></div>`;
+          return;
+        }
+
+        const sum = dailySums[dayNum] || 0;
+        const intensity = sum > 0 ? 0.3 + (sum / maxDaily) * 0.7 : 0;
+        const bgColor = sum > 0 ? `rgba(180, 143, 230, ${intensity})` : 'rgba(0,0,0,0.03)';
+        const textColor = sum > 0 && intensity > 0.6 ? '#fff' : 'var(--text)';
+        
+        // Форматируем сумму: если больше 1000, пишем "1.2к"
+        let sumDisplay = '';
+        if (sum > 0) {
+          sumDisplay = sum >= 1000 ? (sum / 1000).toFixed(1) + 'к' : Math.round(sum);
+        }
+
+        daysHtml += `
+          <div style="flex:1; height:36px; border-radius:6px; background:${bgColor}; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative;">
+            <div style="font-size:8px; color:${textColor}; opacity:0.7; position:absolute; top:2px; left:4px;">${dayNum}</div>
+            <div style="font-size:10px; color:${textColor}; font-weight:800; font-variant-numeric:tabular-nums; margin-top:6px;">${sumDisplay}</div>
+          </div>
+        `;
+      });
+
+      weekHtml += `
+        <div style="display:flex; gap:4px; align-items:center;">
+          <div style="width:20px; font-size:9px; color:var(--muted); font-weight:700; text-align:center;">${weekIdx + 1}</div>
+          <div style="flex:1; display:flex; gap:4px;">${daysHtml}</div>
+        </div>
+      `;
+    });
+
+    // Добавляем заголовки дней недели над сеткой
+    const headerHtml = `
+      <div style="display:flex; gap:4px; margin-bottom:2px;">
+        <div style="width:20px;"></div>
+        <div style="flex:1; display:flex; gap:4px;">
+          <div style="flex:1; text-align:center; font-size:9px; color:var(--muted); font-weight:700;">Пн</div>
+          <div style="flex:1; text-align:center; font-size:9px; color:var(--muted); font-weight:700;">Вт</div>
+          <div style="flex:1; text-align:center; font-size:9px; color:var(--muted); font-weight:700;">Ср</div>
+          <div style="flex:1; text-align:center; font-size:9px; color:var(--muted); font-weight:700;">Чт</div>
+          <div style="flex:1; text-align:center; font-size:9px; color:var(--muted); font-weight:700;">Пт</div>
+          <div style="flex:1; text-align:center; font-size:9px; color:var(--muted); font-weight:700;">Сб</div>
+          <div style="flex:1; text-align:center; font-size:9px; color:var(--muted); font-weight:700;">Вс</div>
+        </div>
+      </div>
+    `;
+
+    dayChartEl.innerHTML = headerHtml + weekHtml;
+  }
   openSheet('sheetCategoryDetails');
 }
 // === КНОПКА «РЕДАКТИРОВАТЬ» В ДЕТАЛЯХ КАТЕГОРИИ ===
