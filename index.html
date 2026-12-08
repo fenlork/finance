@@ -2361,17 +2361,17 @@ function openCategoryDetails(type, id) {
     const planPct = (d.plan / maxVal) * 100;
     const isCurrent = d.m === parseInt(currentMonth.slice(5, 7));
     
-    col.innerHTML = `
-  <div class="chart-bar-bg">
-    ${d.plan > 0 ? `<div class="chart-limit-line" style="bottom:${planPct}%"></div>` : ''}
-    ${d.fact > 0 ? `<div class="chart-bar-fill" style="height:${factPct}%"></div>` : ''}
-  </div>
-  <div class="chart-month ${isCurrent ? 'current' : ''}">${MONTHS_RU_SHORT[d.m-1]}</div>
-  <div class="chart-nums">
-    <div class="chart-num-plan">${d.plan > 0 ? fmtNum(d.plan, 0) : '0'}</div>
-    <div class="chart-num-fact">${d.fact > 0 ? fmtNum(d.fact, 0) : '0'}</div>
-  </div>
-`;
+        col.innerHTML = `
+      <div class="chart-bar-bg">
+        ${d.plan > 0 ? `<div class="chart-limit-line" style="bottom:${planPct}%"></div>` : ''}
+        ${d.fact > 0 ? `<div class="chart-bar-fill" style="height:${factPct}%"></div>` : ''}
+      </div>
+      <div class="chart-month ${isCurrent ? 'current' : ''}" style="font-size:8px;">${MONTHS_RU_SHORT[d.m-1]}</div>
+      <div class="chart-nums" style="gap:0; line-height:1.1;">
+        <div class="chart-num-plan" style="font-size:8px;">${d.plan > 0 ? String(Math.round(d.plan)) : '0'}</div>
+        <div class="chart-num-fact" style="font-size:8px;">${d.fact > 0 ? String(Math.round(d.fact)) : '0'}</div>
+      </div>
+    `;
     chartEl.appendChild(col);
   });
 
@@ -2485,10 +2485,25 @@ function openCategoryDetails(type, id) {
         `;
       });
 
+           // Считаем сумму за неделю
+      let weekTotal = 0;
+      week.forEach(dayNum => {
+        if (dayNum > 0) weekTotal += (dailySums[dayNum] || 0);
+      });
+      
+      // Форматируем сумму (если больше 1000, то 1.5к)
+      let weekTotalStr = '';
+      if (weekTotal > 0) {
+        weekTotalStr = weekTotal >= 1000 ? (weekTotal / 1000).toFixed(1) + 'к' : Math.round(weekTotal);
+      }
+
       weekHtml += `
-        <div style="display:flex; gap:4px; align-items:center;">
+        <div style="display:flex; gap:4px; align-items:center; margin-bottom:2px;">
           <div style="width:20px; font-size:9px; color:var(--muted); font-weight:700; text-align:center;">${weekIdx + 1}</div>
           <div style="flex:1; display:flex; gap:4px;">${daysHtml}</div>
+          <div style="width:36px; font-size:10px; color:var(--blue-deep); font-weight:800; text-align:right; padding-right:2px;">
+            ${weekTotalStr}
+          </div>
         </div>
       `;
     });
@@ -2506,6 +2521,7 @@ function openCategoryDetails(type, id) {
           <div style="flex:1; text-align:center; font-size:9px; color:var(--muted); font-weight:700;">Сб</div>
           <div style="flex:1; text-align:center; font-size:9px; color:var(--muted); font-weight:700;">Вс</div>
         </div>
+        <div style="width:36px;"></div> <!-- Пустая колонка для итога -->
       </div>
     `;
 
